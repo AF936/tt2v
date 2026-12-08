@@ -37,7 +37,7 @@ product term stays obvious and reviewable, and synthesis performs the optimizati
 
 ## Install
 
-Not on PyPI yet — install straight from GitHub:
+Install straight from GitHub:
 
 ```bash
 # wheel attached to the latest release (recommended)
@@ -138,10 +138,9 @@ Signal Control Verilog-Based System* (CCNIS 2025, DOI
 [10.1109/CCNIS69465.2025.00102](https://doi.org/10.1109/CCNIS69465.2025.00102)).
 This package is the cleaned-up, installable form of the original script.
 
-## Contributing & release
+## Changelog
 
-- Changelog: [CHANGELOG.md](CHANGELOG.md)
-- Publishing to PyPI: [docs/RELEASING.md](docs/RELEASING.md)
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
