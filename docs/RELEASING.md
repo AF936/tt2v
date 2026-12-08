@@ -64,6 +64,11 @@ git push origin main --tags
    - `SHA256SUMS`
 6. **Publish release**
 
+## A5b. CI 会顺手构建一次
+
+推送 `v*` tag 时,`.github/workflows/release.yml` 会自动打包并把 `dist/` 上传为 workflow artifact
+(Actions 页面 → 对应 run → Artifacts → dist),可以直接下载,和本地 `python -m build` 结果一致。
+
 ## A6. 验证
 
 ```bash
@@ -250,12 +255,12 @@ password = pypi-yyyyyyyy
 1. PyPI → 你的项目 → Publishing → Add a new pending publisher
    - Owner: `AF936`
    - Repository: `tt2v`
-   - Workflow: `release.yml`
+   - Workflow: `publish-pypi.yml`
    - Environment: `pypi`
-2. 仓库加 `.github/workflows/release.yml`:
+2. 仓库加 `.github/workflows/publish-pypi.yml`(不要覆盖已有的 `release.yml`):
 
 ```yaml
-name: release
+name: publish-pypi
 on:
   push:
     tags: ["v*"]
