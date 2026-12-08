@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 生成产物
+build/
+out/
+*.vcd
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

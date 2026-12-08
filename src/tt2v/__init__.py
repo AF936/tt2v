@@ -1,0 +1,25 @@
+"""tt2v — 从真值表生成可综合 Verilog 有限状态机。"""
+
+from .core import (
+    FsmModel,
+    TableError,
+    analyse,
+    detect_columns,
+    generate,
+    generate_from_csv,
+    load_table,
+    write_sources,
+)
+
+__version__ = "0.1.0"
+__all__ = [
+    "FsmModel",
+    "TableError",
+    "analyse",
+    "detect_columns",
+    "generate",
+    "generate_from_csv",
+    "load_table",
+    "write_sources",
+    "__version__",
+]
