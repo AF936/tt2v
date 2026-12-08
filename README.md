@@ -131,7 +131,7 @@ Rules worth knowing:
 ## CLI
 
 ```bash
-tt2v generate TABLE.csv [-o DIR] [-m NAME] [--clk CLK] [--rst RST] [--reset NAME=V ...] [--stdout]
+tt2v generate TABLE.csv [-o DIR] [-m NAME] [--clk CLK] [--rst RST] [--reset NAME=V]... [--stdout]
 tt2v inspect  TABLE.csv
 ```
 
@@ -142,6 +142,12 @@ tt2v inspect  TABLE.csv
 | `--clk`, `--rst` | clock and reset port names |
 | `--reset NAME=V` | reset level of one output, repeatable; unlisted outputs reset to `0` |
 | `--stdout` | print the module instead of writing files |
+
+Repeat `--reset` once per output; any output not listed resets to `0`:
+
+```bash
+tt2v generate table.csv --reset R_NS=1 --reset R_EW=1
+```
 
 `inspect` prints the detected state bits, the `D` column mapping and every derived
 equation, without writing anything — useful for checking a table before generating.
