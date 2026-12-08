@@ -6,38 +6,66 @@ You write the state transition table in Excel, export it as CSV, and `tt2v` emit
 complete Verilog module plus a testbench — no Karnaugh maps, no manual Boolean
 minimization, no hand-written RTL.
 
+## Quick start
+
+Three states, three lamps, cycling `00 → 01 → 10 → 00`.
+
+`table.csv`:
+
+```csv
+Q1,Q0,D1,D0,A,B,C
+0,0,0,1,1,0,0
+0,1,1,0,0,1,0
+1,0,0,0,0,0,1
+```
+
 ```bash
 pip install git+https://github.com/AF936/tt2v.git
-tt2v generate examples/machine1/state_machine.csv -o build --module traffic_light_controller --reset R_NS=1 --reset R_EW=1
+tt2v generate table.csv -o rtl --module seq3
 ```
+
+```
+2 state bits, 3 outputs
+module    : rtl/seq3.v
+testbench : rtl/seq3_tb.v
+```
+
+`tt2v` derives the driver equations from the table and writes them into the module:
 
 ```verilog
-// build/traffic_light_controller.v  (excerpt)
-assign D3 = (Q[0] & Q[1] & Q[2] & ~Q[3]) | (~Q[0] & ~Q[1] & ~Q[2] & Q[3]) | ...
+module seq3 (
+    input        clk,
+    input        rst_n,
+    output reg   A,
+    output reg   B,
+    output reg   C
+);
+
+reg [1:0] Q;
+wire D1;
+wire D0;
+
+// D flip-flop driver equations
+assign D1 = (Q[0] & ~Q[1]);
+assign D0 = (~Q[0] & ~Q[1]);
+
 always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-        Q    <= 4'b0000;
-        R_NS <= 1'b1;   // reset level comes from --reset
-        ...
+        Q <= 2'b00;
+        A <= 1'b0;
+        B <= 1'b0;
+        C <= 1'b0;
+    end else begin
+        Q <= {D1, D0};
+        A <= (~Q[0] & ~Q[1]);
+        B <= (Q[0] & ~Q[1]);
+        C <= (~Q[0] & Q[1]);
+    end
+end
+endmodule
 ```
 
-## Why
-
-Hand-writing a small FSM is easy; hand-writing a *correct* one with a dozen outputs
-and a dozen states is not. `tt2v` turns the part you can get right — the truth table —
-into RTL, so the repetitive part is done by a script:
-
-- state bits are detected automatically (`Q0..Qn`, `Q[0]..Q[n]`)
-- next-state columns are matched to `D0..Dn`
-- every remaining binary column becomes an output port
-- each output gets an unminimized sum-of-products expression, straight from the minterms
-
-Leaving the expressions unminimized is deliberate: the mapping from table row to
-product term stays obvious and reviewable, and synthesis performs the optimization anyway.
-
 ## Install
-
-Install straight from GitHub:
 
 ```bash
 # wheel attached to the latest release (recommended)
@@ -50,18 +78,18 @@ pip install git+https://github.com/AF936/tt2v.git
 pip install -e ".[dev]"
 ```
 
-Requirements: Python 3.9–3.13 and `pandas>=2.0`. The generated code is plain Verilog-2001 and
-has been simulated with Xilinx Vivado 2024.1 (Artix-7 `xc7a35tcsg324-1`).
+Requirements: Python 3.9–3.13 and `pandas>=2.0`.
 
 ## CSV format
 
-One row per state, one column per signal. Column names decide the role:
+One row per state, one column per signal. Column **names** decide the role — order does
+not matter:
 
 | Column | Role |
 |---|---|
-| `Q0, Q1, Q2, Q3` (or `Q[0]..`) | current state bits |
-| `D0, D1, D2, D3` | next state bits |
-| anything else, values `0/1` | output ports |
+| `Q0, Q1, Q2, Q3` (or `Q[0]..`, `q0..`) | current state bits |
+| `D0, D1, D2, D3` (or `D[0]..`) | next state bits |
+| anything else with `0/1` values | output ports |
 
 ```
 Q3,Q2,Q1,Q0,D3,D2,D1,D0,R_NS,Y_NS,G_NS,R_EW,Y_EW,G_EW
@@ -70,37 +98,71 @@ Q3,Q2,Q1,Q0,D3,D2,D1,D0,R_NS,Y_NS,G_NS,R_EW,Y_EW,G_EW
 ...
 ```
 
-UTF-8 with or without BOM is fine.
+Rules worth knowing:
+
+- **Values must be `0` or `1`.** `X` / `x` / don't-care cells are *not* supported: they are
+  read as `0`, which silently changes the equation. Write explicit `0`.
+- **Rows you omit are treated as "all zeros"** — an unlisted state drives every `D` bit to
+  `0`, so it jumps to state `0` on the next clock. List every reachable state.
+- **Duplicate rows** are allowed but produce duplicate product terms (harmless, only longer).
+- **Missing `D` columns**: if no `D*` names are found, the leftmost binary columns are used
+  as the next-state columns. If the count still does not match, the tool stops with an
+  error instead of guessing.
+- **UTF-8 with or without BOM**, trailing empty columns and `True`/`False` text are tolerated.
+
+## What gets generated
+
+`NAME.v` — a synchronous FSM:
+
+- ports `clk`, `rst_n` (rename with `--clk` / `--rst`), then one `output reg` per output column
+- `reg [n-1:0] Q;` for the state, plus `wire Dn..D0`
+- one `assign Dn = ...;` per state bit, an unminimized sum-of-products
+- an asynchronous, **active-low** reset (`negedge rst_n`) that clears `Q` and forces each
+  output to its reset level (0 unless given with `--reset`)
+- outputs are **registered**: they update in the same clocked block as `Q`, so an output
+  reflects the state one clock after that state is entered
+
+`NAME_tb.v` — a plain simulation harness:
+
+- 20 ns clock (`forever #10`), reset held low for 100 ns, then 1000 ns of free running
+- `$dumpfile("NAME.vcd")` / `$dumpvars` so a simulator writes a waveform
+- no assertions and no expected values: it exercises the design, it does not check it
 
 ## CLI
 
 ```bash
-tt2v generate TABLE.csv [-o DIR] [-m NAME] [--clk clk] [--rst rst_n] [--reset NAME=1 ...] [--stdout]
+tt2v generate TABLE.csv [-o DIR] [-m NAME] [--clk CLK] [--rst RST] [--reset NAME=V ...] [--stdout]
 tt2v inspect  TABLE.csv
 ```
 
-- `generate` writes `NAME.v` and `NAME_tb.v` into `-o` (default: current directory).
-- `--reset NAME=V` sets the reset level of one output; repeat it as needed. Unlisted
-  outputs reset to `0`.
-- `--stdout` prints the module instead of writing files.
-- `inspect` prints the detected columns and the derived equations without writing anything.
+| Option | Meaning |
+|---|---|
+| `-o, --out` | output directory (default: current) |
+| `-m, --module` | module name, also the file name (default `traffic_light_controller`) |
+| `--clk`, `--rst` | clock and reset port names |
+| `--reset NAME=V` | reset level of one output, repeatable; unlisted outputs reset to `0` |
+| `--stdout` | print the module instead of writing files |
+
+`inspect` prints the detected state bits, the `D` column mapping and every derived
+equation, without writing anything — useful for checking a table before generating.
+
+Exit codes: `0` success, `2` invalid table (the reason is printed to stderr).
 
 ## Python API
 
 ```python
 from tt2v import analyse, generate, load_table, write_sources
 
-model = analyse(load_table("examples/machine1/state_machine.csv"))
-print(model.input_columns)      # ['Q0', 'Q1', 'Q2', 'Q3']
-print(model.output_equations["R_NS"])
+model = analyse(load_table("table.csv"))
+print(model.input_columns)          # ['Q0', 'Q1']
+print(model.output_equations["A"])  # (~Q[0] & ~Q[1])
 
-module, testbench = generate(model, module_name="traffic_light_controller",
-                             reset_values={"R_NS": 1, "R_EW": 1})
-write_sources(module, testbench, "build", "traffic_light_controller")
+module, testbench = generate(model, module_name="seq3", reset_values={"A": 1})
+write_sources(module, testbench, "rtl", "seq3")
 ```
 
 `FsmModel` exposes `input_columns`, `d_columns`, `output_columns`, `d_equations`,
-`output_equations` and `n_bits`, so you can post-process the equations before emitting RTL.
+`output_equations` and `n_bits`, so equations can be post-processed before emitting RTL.
 
 ## Examples
 
@@ -112,12 +174,40 @@ write_sources(module, testbench, "build", "traffic_light_controller")
 | `machine2` | T-junction with left turns | 12 |
 | `machine3` | complex junction with left-turn pockets | 25 |
 
+```bash
+tt2v generate examples/machine1/state_machine.csv -o build \
+     --module traffic_light_controller --reset R_NS=1 --reset R_EW=1
+```
+
 `expected/` contains the RTL generated for them. The test suite regenerates each one and
 asserts **byte-for-byte equality**, so any change in output is caught immediately:
 
 ```bash
 pytest
 ```
+
+## Limitations
+
+- **Moore machines only.** Outputs depend on the current state, not on additional inputs.
+- **Single-bit outputs.** There are no buses or multi-bit ports.
+- **No don't-care (`X`) handling**, see the CSV rules above.
+- **No minimization.** Expressions contain one product term per matching row; synthesis
+  optimizes them, but long tables produce long lines.
+- **No state re-encoding.** State codes are used exactly as written.
+- **No testbench checking.** The generated testbench drives clock and reset only; there are
+  no assertions, expected values or coverage.
+- **No Vivado project generation and no simulation** — `tt2v` writes Verilog, it does not
+  run it.
+
+## Troubleshooting
+
+| Message | Cause | Fix |
+|---|---|---|
+| `cannot determine the next-state columns; missing D2` | `D` columns not named `D0..Dn` and the remaining binary columns are too few | rename the columns to `D0..Dn` |
+| `table is empty` | CSV has no data rows | check the export |
+| Output port missing from the module | the column is named `Q*` or `D*` and was taken as a state/next-state column | rename it (e.g. `out_a`) |
+| Equation looks wrong for some rows | those rows use `X` or are missing | write `0`/`1` explicitly, list every state |
+| Generated RTL is very wide | expected: expressions are unminimized | let synthesis optimize, or minimize downstream |
 
 ## How it works
 
@@ -126,10 +216,11 @@ pytest
 3. For each `D` and output column, `build_expression_for_output` collects the rows where
    the column is `1` and joins the corresponding minterms with `|`, each minterm
    containing every state bit.
-4. `gen_verilog_module` injects the expressions into a module template; `gen_verilog_testbench`
-   builds a clock/reset testbench that instantiates it.
+4. `gen_verilog_module` injects the expressions into a module template;
+   `gen_verilog_testbench` builds a clock/reset testbench that instantiates it.
 
-No minimization, no state re-encoding, no external tools.
+No minimization, no state re-encoding, no external tools. The generated code is plain
+Verilog-2001 and has been simulated with Xilinx Vivado 2024.1 (Artix-7 `xc7a35tcsg324-1`).
 
 ## Provenance
 
