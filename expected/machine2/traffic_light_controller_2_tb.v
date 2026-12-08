@@ -34,23 +34,23 @@ wire N_l_green;
     .N_l_green   (N_l_green)
 );
 
-    // 时钟生成
+    // clock generation
     initial begin
         clk = 1'b0;
-        forever #10 clk = ~clk;  // 10ns周期
+        forever #10 clk = ~clk;  // 10 ns period
     end
 
     initial begin
-        $dumpfile("traffic_light_controller_2.vcd");                // 输出文件名，可改
-        $dumpvars(0, traffic_light_controller_2_tb); // 0 表示递归包含子模块所有信号
+        $dumpfile("traffic_light_controller_2.vcd");                // dump file, rename if needed
+        $dumpvars(0, traffic_light_controller_2_tb); // 0 = include all signals recursively
     end
 
-    // 复位和仿真控制
+    // reset and simulation control
     initial begin
-        rst_n = 1'b0;  // 初始复位
-        #100;          // 保持复位100ns
-        rst_n = 1'b1;  // 释放复位
-        #1000;         // 额外仿真
+        rst_n = 1'b0;  // start in reset
+        #100;          // hold reset for 100 ns
+        rst_n = 1'b1;  // release reset
+        #1000;         // keep simulating
         $finish;
     end
 

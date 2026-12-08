@@ -134,7 +134,7 @@ def gen_verilog_module(module_name, clk, rst, rst_active_low, n_bits, d_eqs, out
         lines.append(f"wire D{idx};")
     lines.append("")
     # D 方程
-    lines.append("// D 触发器驱动方程")
+    lines.append("// D flip-flop driver equations")
     for idx in range(n_bits - 1, -1, -1):
         expr = d_eqs.get(idx, "1'b0")
         lines.append(f"assign D{idx} = {expr};")
@@ -191,23 +191,23 @@ def gen_verilog_testbench(module_name, clk, rst, outputs):
 
     {inst}
 
-    // 时钟生成
+    // clock generation
     initial begin
         {clk} = 1'b0;
-        forever #10 {clk} = ~{clk};  // 10ns周期
+        forever #10 {clk} = ~{clk};  // 10 ns period
     end
     
     initial begin
-        $dumpfile("{module_name}.vcd");                // 输出文件名，可改
-        $dumpvars(0, {module_name}_tb); // 0 表示递归包含子模块所有信号
+        $dumpfile("{module_name}.vcd");                // dump file, rename if needed
+        $dumpvars(0, {module_name}_tb); // 0 = include all signals recursively
     end
     
-    // 复位和仿真控制
+    // reset and simulation control
     initial begin
-        {rst} = 1'b0;  // 初始复位
-        #100;          // 保持复位100ns
-        {rst} = 1'b1;  // 释放复位
-        #1000;         // 额外仿真
+        {rst} = 1'b0;  // start in reset
+        #100;          // hold reset for 100 ns
+        {rst} = 1'b1;  // release reset
+        #1000;         // keep simulating
         $finish;
     end
 
