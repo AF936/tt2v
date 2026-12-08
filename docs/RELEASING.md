@@ -1,12 +1,98 @@
 # 发布流程
 
-本文说明如何把 tt2v 发到 [TestPyPI](https://test.pypi.org) 试水,再发到正式 [PyPI](https://pypi.org)。
-**上传那一步需要你自己的 token**,仓库里不放任何凭据。
+分发有两条路:
 
-> 先记住一条:PyPI 上的版本号**一经上传就永久占用**,不能覆盖、也不能删掉重传。
-> 所以先走 TestPyPI,把 `pip install` 跑通再发正式版。
+| 方式 | 需要什么 | 现状 |
+|---|---|---|
+| **A. GitHub Releases** | 一个 GitHub 仓库 | ✅ 当前采用 |
+| B. PyPI | 账号 + 2FA + API token | 未采用,见文末 |
 
 ---
+
+# 方式 A:GitHub Releases
+
+不需要账号审核,不需要 2FA。
+
+## A1. 定版本号
+
+改 `pyproject.toml` 的 `version`,并把 `CHANGELOG.md` 里 `[Unreleased]` 的内容移到新版本标题下。
+
+## A2. 构建
+
+```bash
+rm -rf dist/
+python -m build
+```
+
+得到:
+
+```
+dist/tt2v-0.1.0-py3-none-any.whl
+dist/tt2v-0.1.0.tar.gz
+```
+
+## A3. 生成校验和
+
+```bash
+cd dist && sha256sum * > SHA256SUMS && cd ..
+```
+
+Windows:
+
+```powershell
+Get-ChildItem dist\* | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash + "  " + $_.Name } | Set-Content dist\SHA256SUMS
+```
+
+## A4. 打 tag 并推送
+
+```bash
+git tag v0.1.0
+git push origin main --tags
+```
+
+## A5. 在 GitHub 上创建 Release
+
+网页操作:
+
+1. 仓库页右侧 **Releases** → **Draft a new release**
+2. **Choose a tag**:`v0.1.0`(选刚推上去的)
+3. **Release title**:`v0.1.0`
+4. 描述里写本版变更(可直接粘 CHANGELOG 的条目)
+5. **Attach binaries**:把 `dist/` 下三个文件拖进去
+   - `tt2v-0.1.0-py3-none-any.whl`
+   - `tt2v-0.1.0.tar.gz`
+   - `SHA256SUMS`
+6. **Publish release**
+
+## A6. 验证
+
+```bash
+pip install https://github.com/AF936/tt2v/releases/download/v0.1.0/tt2v-0.1.0-py3-none-any.whl
+tt2v --version
+```
+
+用户也可以直接从仓库装:
+
+```bash
+pip install git+https://github.com/AF936/tt2v.git
+```
+
+## A7. 注意事项
+
+- **每次发新版都要改版本号**。pip 会缓存已下载的 wheel,同名同版本即使内容变了也不会重装。
+- tag 名和 `pyproject.toml` 的版本号保持一致(`v0.1.0` ↔ `0.1.0`)。
+- 如果改了产物,重新 `python -m build` 并重新上传 asset,不要只改 Release 描述。
+
+---
+
+# 方式 B:PyPI(需要 2FA,当前未采用)
+
+以下是将来 2FA 可用时的流程,现阶段可以先不看。
+
+**上传那一步需要你自己的 token**,仓库里不放任何凭据。
+
+> PyPI 上的版本号**一经上传就永久占用**,不能覆盖、也不能删掉重传。
+> 所以先走 TestPyPI,把 `pip install` 跑通再发正式版。
 
 ## 0. 一次性准备
 
@@ -23,7 +109,7 @@ pip install build twine
 
 两个站都要开 **2FA**(Account settings → Two-factor authentication),否则无法生成 token。
 
-## 1. 定版本号
+## 1. 定版本号(PyPI)
 
 改 `pyproject.toml`:
 
@@ -33,7 +119,7 @@ version = "0.1.0"
 
 同时在 `CHANGELOG.md` 把 `[Unreleased]` 下的条目移到 `[0.1.0] - YYYY-MM-DD`。
 
-## 2. 构建
+## 2. 构建(PyPI)
 
 ```bash
 rm -rf dist/ build/        # Windows: rmdir /s /q dist build

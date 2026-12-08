@@ -37,18 +37,20 @@ product term stays obvious and reviewable, and synthesis performs the optimizati
 
 ## Install
 
-```bash
-pip install tt2v                 # from PyPI (once published)
-pip install -e ".[dev]"          # from a checkout, with test dependencies
-```
-
-With [uv](https://github.com/astral-sh/uv):
+Not on PyPI yet — install straight from GitHub:
 
 ```bash
-uv venv && uv pip install -e .
+# wheel attached to the latest release (recommended)
+pip install https://github.com/AF936/tt2v/releases/download/v0.1.0/tt2v-0.1.0-py3-none-any.whl
+
+# or directly from the repository
+pip install git+https://github.com/AF936/tt2v.git
+
+# or from a checkout, with test dependencies
+pip install -e ".[dev]"
 ```
 
-Requires Python 3.9+ and `pandas>=2.0`. The generated code is plain Verilog-2001 and
+Requirements: Python 3.9+ and `pandas>=2.0`. The generated code is plain Verilog-2001 and
 has been simulated with Xilinx Vivado 2024.1 (Artix-7 `xc7a35tcsg324-1`).
 
 ## CSV format
