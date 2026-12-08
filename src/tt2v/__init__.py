@@ -1,4 +1,4 @@
-"""tt2v — 从真值表生成可综合 Verilog 有限状态机。"""
+"""tt2v — generate synthesizable Verilog FSMs from CSV truth tables."""
 
 from .core import (
     FsmModel,

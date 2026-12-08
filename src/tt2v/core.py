@@ -1,7 +1,9 @@
-"""公共 API:把 CSV 真值表转换成 Verilog 模块与测试台。
+"""Public API: turn a CSV truth table into a Verilog FSM module and testbench.
 
-核心逻辑沿用同一套算法:对每个取值列收集最小项,拼成未化简的 SOP,
-再注入模块模板。这样生成结果与论文中的实现逐字节一致。
+The core algorithm is shared with the original script: for every bit that should
+be driven, collect the rows where it is 1 and OR the corresponding minterms into
+an unminimized sum-of-products expression, then inject that into the module
+template. Generated output is therefore byte-for-byte reproducible.
 """
 
 from __future__ import annotations
@@ -10,7 +12,7 @@ import math
 import os
 import re
 from dataclasses import dataclass
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Tuple
 
 import pandas as pd
 
@@ -25,12 +27,12 @@ DEFAULT_MODULE = "traffic_light_controller"
 
 
 class TableError(ValueError):
-    """真值表结构不合法(缺列、无法推断状态位等)。"""
+    """The truth table is malformed (missing columns, undetectable state bits...)."""
 
 
 @dataclass
 class FsmModel:
-    """一张真值表解析出的状态机模型。"""
+    """State machine parsed from a truth table."""
 
     input_columns: List[str]
     d_columns: Dict[int, str]
@@ -44,15 +46,16 @@ class FsmModel:
 
 
 def load_table(path: os.PathLike | str) -> pd.DataFrame:
-    """读取 CSV 真值表。
+    """Read a CSV truth table.
 
-    兼容 UTF-8 BOM、行尾空格、True/False 文本以及末尾空列。
+    Tolerates a UTF-8 BOM, trailing spaces, ``True``/``False`` text and a
+    trailing empty column.
     """
     df = pd.read_csv(path, dtype=str)
     df.columns = [str(c).strip().lstrip("\ufeff") for c in df.columns]
     df = df.loc[:, [c for c in df.columns if c]]
     if df.empty or df.shape[1] == 0:
-        raise TableError(f"{path}: 表格为空")
+        raise TableError(f"{path}: table is empty")
     for col in df.columns:
         df[col] = (
             df[col]
@@ -64,15 +67,15 @@ def load_table(path: os.PathLike | str) -> pd.DataFrame:
 
 
 def detect_columns(df: pd.DataFrame) -> Tuple[List[str], Dict[int, str]]:
-    """推断状态位列与 D 列。
+    """Infer state bits and next-state columns.
 
-    返回 ``(input_columns, {d_index: column})``。
+    Returns ``(input_columns, {d_index: column})``.
     """
     input_cols = detect_state_columns(df)
     if not input_cols:
         rows = len(df)
         if rows == 0:
-            raise TableError("表格为空,无法推断状态位")
+            raise TableError("table is empty; cannot infer state bits")
         k = max(1, int(math.floor(math.log2(rows))))
         input_cols = list(df.columns[:k])
 
@@ -97,12 +100,12 @@ def detect_columns(df: pd.DataFrame) -> Tuple[List[str], Dict[int, str]]:
     missing = [i for i in range(n_bits) if i not in d_cols]
     if missing:
         names = ", ".join(f"D{i}" for i in missing)
-        raise TableError(f"无法确定 D 列映射,缺少 {names}")
+        raise TableError(f"cannot determine the next-state columns; missing {names}")
     return input_cols, d_cols
 
 
 def analyse(df: pd.DataFrame) -> FsmModel:
-    """解析真值表,得到驱动方程与输出方程(均为未化简 SOP)。"""
+    """Parse the table into driver and output equations (both unminimized SOP)."""
     input_cols, d_cols = detect_columns(df)
     n_bits = len(input_cols)
 
@@ -124,9 +127,9 @@ def generate(
     reset_values: Optional[Mapping[str, int]] = None,
     active_low_reset: bool = True,
 ) -> Tuple[str, str]:
-    """由模型生成 ``(module_source, testbench_source)``。
+    """Render ``(module_source, testbench_source)`` from a model.
 
-    ``reset_values`` 指定各输出在复位时的电平,缺省为 0。
+    ``reset_values`` gives the reset level of individual outputs; defaults to 0.
     """
     values = dict(reset_values or {})
     out_rst = {name: int(values.get(name, 0)) for name in model.output_columns}
@@ -145,10 +148,8 @@ def generate(
     return module, testbench
 
 
-def generate_from_csv(
-    path: os.PathLike | str, **kwargs
-) -> Tuple[str, str]:
-    """一步完成:读 CSV → 解析 → 生成源码。"""
+def generate_from_csv(path: os.PathLike | str, **kwargs) -> Tuple[str, str]:
+    """One-shot helper: read CSV, analyse, render."""
     return generate(analyse(load_table(path)), **kwargs)
 
 
@@ -158,7 +159,7 @@ def write_sources(
     outdir: os.PathLike | str,
     module_name: str = DEFAULT_MODULE,
 ) -> Tuple[str, str]:
-    """把源码写盘,返回两个文件路径。"""
+    """Write both sources to disk and return their paths."""
     os.makedirs(outdir, exist_ok=True)
     module_path = os.path.join(outdir, f"{module_name}.v")
     tb_path = os.path.join(outdir, f"{module_name}_tb.v")

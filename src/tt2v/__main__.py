@@ -1,4 +1,4 @@
-"""支持 ``python -m tt2v``。"""
+"""Support ``python -m tt2v``."""
 
 from .cli import main
 

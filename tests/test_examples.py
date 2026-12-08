@@ -1,4 +1,4 @@
-"""逐字节比对:用 examples 重新生成,与 expected 中的历史输出对照。"""
+"""Byte-for-byte comparison: regenerate the examples and diff against expected/."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ CASES = [
 
 
 def _reset_values(model):
-    """红色信号复位为 1,其余为 0(与原始工程一致)。"""
+    """Red signals reset to 1, everything else to 0 (matches the original projects)."""
     values = {}
     for name in model.output_columns:
         low = name.lower()
@@ -35,7 +35,7 @@ def test_generate_matches_expected(machine: str, module: str) -> None:
     expected_src = (ROOT / "expected" / machine / f"{module}.v").read_bytes()
     expected_tb = (ROOT / "expected" / machine / f"{module}_tb.v").read_bytes()
 
-    # 逐字节比对(换行统一为 LF)
+    # byte-for-byte comparison (newlines are LF)
     assert src.encode("utf-8") == expected_src
     assert tb.encode("utf-8") == expected_tb
 

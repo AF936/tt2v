@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-从目录/文件中的 state_machine.csv 读取真值表，自动生成 D 方程与输出方程（SOP，不化简），并生成 Verilog 模块与测试台。
+Read state_machine.csv from a file or directory, derive the D and output equations (unminimized SOP), and emit a Verilog module plus testbench.
 """
 import os
 import sys
@@ -13,12 +13,12 @@ import textwrap
 try:
     import pandas as pd
 except Exception as e:
-    print("需要 pandas 库：pip install pandas")
+    print("pandas is required: pip install pandas")
     raise
 
-# ---------- 辅助：识别状态位和生成 SOP 表达式 ----------
+# ---------- helpers: detect state bits and build SOP expressions ----------
 def detect_state_columns(df):
-    # 优先匹配 Q0, Q1, Q[0], Q[1] 等
+    # prefer Q0, Q1, Q[0], Q[1] style names
     q_regex = re.compile(r'^(Q\[(\d+)\]|Q(\d+)|q\[(\d+)\]|q(\d+))$')
     matched = []
     for col in df.columns:
@@ -35,14 +35,14 @@ def detect_state_columns(df):
             return c
         return sorted(matched, key=keyfn)
 
-    # 尝试根据行数为 2^k 来猜测状态位数
+    # otherwise guess the state width from the row count (2^k)
     rows = len(df)
     if rows > 0:
         for candidate in range(min(len(df.columns), int(math.log2(rows)) + 2), -1, -1):
             if candidate > 0 and 2**candidate == rows:
                 return list(df.columns[:candidate])
 
-    # 回退：选择最左侧连续的二值列，最多取 floor(log2(rows)) 个
+    # fallback: take the leftmost contiguous binary columns, at most floor(log2(rows))
     bin_cols = []
     for col in df.columns:
         vals = set([str(v).strip() for v in df[col].dropna().unique()])
@@ -58,21 +58,21 @@ def detect_state_columns(df):
     return []
 
 def format_var_name(col):
-    # 将列名格式化为 Verilog 中对当前状态位的引用
+    # map a column name to the Verilog reference of the current state bit
     m = re.match(r'^[Qq]\[(\d+)\]$', col)
     if m:
         return f'Q[{int(m.group(1))}]'
     m2 = re.match(r'^[Qq](\d+)$', col)
     if m2:
         return f'Q[{int(m2.group(1))}]'
-    # 其它名字转换为安全的标识符
+    # other names are turned into safe identifiers
     name = re.sub(r'[^0-9A-Za-z_]', '_', col.strip())
     if re.match(r'^\d', name):
         name = '_' + name
     return name
 
 def build_expression_for_output(df, input_cols, out_col):
-    # 用 SOP（每行一个与项，所有与项或起来）构造输出表达式
+    # build the expression as an SOP: one AND term per row, all ORed together
     expr_terms = []
     for idx, row in df.iterrows():
         val = row[out_col]
@@ -112,7 +112,7 @@ def build_expression_for_output(df, input_cols, out_col):
         return '1\'b1'
     return ' | '.join(expr_terms)
 
-# ---------- Verilog 生成部分（几乎保留你提供的代码结构） ----------
+# ---------- Verilog generation (structure kept from the original script) ----------
 def gen_verilog_module(module_name, clk, rst, rst_active_low, n_bits, d_eqs, out_names, out_eqs, out_rst_vals):
     lines = []
     lines.append("`timescale 1ns / 1ps\n")
@@ -124,29 +124,29 @@ def gen_verilog_module(module_name, clk, rst, rst_active_low, n_bits, d_eqs, out
         comma = "," if i != len(ports) - 1 else ""
         lines.append(f"    {p}{comma}")
     lines.append(");\n")
-    # Q 寄存器
+    # state register
     if n_bits == 1:
         lines.append(f"reg Q;")
     else:
         lines.append(f"reg [{n_bits - 1}:0] Q;")
-    # D 线网声明（按索引声明）
+    # next-state wires
     for idx in range(n_bits - 1, -1, -1):
         lines.append(f"wire D{idx};")
     lines.append("")
-    # D 方程
+    # driver equations
     lines.append("// D flip-flop driver equations")
     for idx in range(n_bits - 1, -1, -1):
         expr = d_eqs.get(idx, "1'b0")
         lines.append(f"assign D{idx} = {expr};")
     lines.append("")
-    # 异步复位 always 块
+    # asynchronous reset
     if rst_active_low:
         lines.append(f"always @(posedge {clk} or negedge {rst}) begin")
         lines.append(f"    if (!{rst}) begin")
     else:
         lines.append(f"always @(posedge {clk} or posedge {rst}) begin")
         lines.append(f"    if ({rst}) begin")
-    # 复位赋值
+    # reset values
     if n_bits == 1:
         q_reset = "1'b0"
     else:
@@ -156,11 +156,11 @@ def gen_verilog_module(module_name, clk, rst, rst_active_low, n_bits, d_eqs, out
         v = out_rst_vals.get(o, 0)
         lines.append(f"        {o} <= 1'b{v};")
     lines.append("    end else begin")
-    # 更新 Q
+    # update the state register
     d_names = [f"D{idx}" for idx in range(n_bits - 1, -1, -1)]
     concat = "{" + ", ".join(d_names) + "}"
     lines.append(f"        Q <= {concat};")
-    # 输出更新
+    # update the outputs
     for o in out_names:
         lines.append(f"        {o} <= {out_eqs[o]};")
     lines.append("    end")
@@ -215,20 +215,20 @@ def gen_verilog_testbench(module_name, clk, rst, outputs):
     """)
     return tb
 
-# ---------- 主流程：读取 CSV、识别列、生成表达式与 Verilog ----------
+# ---------- entry helpers: locate the CSV, read it, emit Verilog ----------
 def find_state_machine_csv(path):
-    # 如果 path 是文件，直接使用；如果是目录，则在目录下寻找 state_machine.csv（不区分大小写）
+    # use the path directly when it is a file; otherwise search for state_machine.csv inside
     p = os.path.expanduser(path)
     if os.path.isfile(p):
         return os.path.abspath(p)
     if os.path.isdir(p):
-        # 在目录下查找 state_machine.csv、State_Machine.csv 等
+        # look for state_machine.csv, State_Machine.csv and similar names
         candidates = glob.glob(os.path.join(p, 'state_machine.csv')) + \
                      glob.glob(os.path.join(p, 'State_Machine.csv')) + \
                      glob.glob(os.path.join(p, 'state_machine*.csv'))
         if candidates:
             return os.path.abspath(candidates[0])
-    # 如果给的是通配符模式
+    # allow glob patterns
     matched = glob.glob(p)
     if matched:
         for m in matched:
@@ -237,10 +237,10 @@ def find_state_machine_csv(path):
     return None
 
 def ask_choose(prompt, options):
-    # 简单交互：列出选项（索引+名称），让用户选择 "y" 或按回车默认 y
+    # simple prompt: list the options and accept "y" or enter for the default
     print(prompt)
     for i, name in enumerate(options):
         print(f"  [{i}] {name}")
-    ans = input("按 y 确认 (其它任意键跳过)：").strip().lower() or 'y'
+    ans = input("Confirm with y (any other key skips): ").strip().lower() or 'y'
     return ans == 'y'
 

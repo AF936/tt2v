@@ -138,8 +138,8 @@ This package is the cleaned-up, installable form of the original script.
 
 ## Contributing & release
 
-- 变更记录见 [CHANGELOG.md](CHANGELOG.md)
-- 发布到 PyPI 的步骤见 [docs/RELEASING.md](docs/RELEASING.md)
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- Publishing to PyPI: [docs/RELEASING.md](docs/RELEASING.md)
 
 ## License
 
