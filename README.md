@@ -7,7 +7,7 @@ complete Verilog module plus a testbench — no Karnaugh maps, no manual Boolean
 minimization, no hand-written RTL.
 
 ```bash
-pip install tt2v
+pip install git+https://github.com/AF936/tt2v.git
 tt2v generate examples/machine1/state_machine.csv -o build --module traffic_light_controller --reset R_NS=1 --reset R_EW=1
 ```
 
