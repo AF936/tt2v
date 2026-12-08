@@ -50,7 +50,7 @@ pip install git+https://github.com/AF936/tt2v.git
 pip install -e ".[dev]"
 ```
 
-Requirements: Python 3.9+ and `pandas>=2.0`. The generated code is plain Verilog-2001 and
+Requirements: Python 3.9–3.13 and `pandas>=2.0`. The generated code is plain Verilog-2001 and
 has been simulated with Xilinx Vivado 2024.1 (Artix-7 `xc7a35tcsg324-1`).
 
 ## CSV format
