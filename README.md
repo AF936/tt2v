@@ -20,7 +20,7 @@ Q1,Q0,D1,D0,A,B,C
 ```
 
 ```bash
-pip install git+https://github.com/AF936/tt2v.git
+pip install tt2v
 tt2v generate table.csv -o rtl --module seq3
 ```
 
@@ -68,13 +68,19 @@ endmodule
 ## Install
 
 ```bash
-# wheel attached to the latest release (recommended)
+pip install tt2v
+```
+
+Other sources:
+
+```bash
+# wheel attached to the latest release
 pip install https://github.com/AF936/tt2v/releases/download/v0.1.0/tt2v-0.1.0-py3-none-any.whl
 
-# or directly from the repository
+# directly from the repository
 pip install git+https://github.com/AF936/tt2v.git
 
-# or from a checkout, with test dependencies
+# from a checkout, with test dependencies (development)
 pip install -e ".[dev]"
 ```
 
@@ -172,7 +178,8 @@ write_sources(module, testbench, "rtl", "seq3")
 
 ## Examples
 
-`examples/` holds the three traffic-light controllers used to validate the tool:
+The repository ships three traffic-light controllers used to validate the tool
+(under `examples/` in a git checkout; they are not part of the installed package):
 
 | Example | Intersection | Outputs |
 |---|---|---|
@@ -185,10 +192,12 @@ tt2v generate examples/machine1/state_machine.csv -o build \
      --module traffic_light_controller --reset R_NS=1 --reset R_EW=1
 ```
 
-`expected/` contains the RTL generated for them. The test suite regenerates each one and
-asserts **byte-for-byte equality**, so any change in output is caught immediately:
+`expected/` contains the RTL generated for them. From a git checkout, the test suite
+regenerates each one and asserts **byte-for-byte equality**, so any change in output is
+caught immediately:
 
 ```bash
+pip install -e ".[dev]"
 pytest
 ```
 

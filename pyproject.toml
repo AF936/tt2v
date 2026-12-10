@@ -27,6 +27,7 @@ classifiers = [
 dependencies = ["pandas>=2.0"]
 
 [project.urls]
+PyPI = "https://pypi.org/project/tt2v/"
 Repository = "https://github.com/AF936/tt2v"
 Changelog = "https://github.com/AF936/tt2v/blob/main/CHANGELOG.md"
 
