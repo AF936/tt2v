@@ -237,8 +237,8 @@ This package is the cleaned-up, installable form of the original script.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](https://github.com/AF936/tt2v/blob/main/CHANGELOG.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/AF936/tt2v/blob/main/LICENSE).
