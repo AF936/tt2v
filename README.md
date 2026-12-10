@@ -1,5 +1,8 @@
 # tt2v
 
+[![PyPI](https://img.shields.io/pypi/v/tt2v.svg)](https://pypi.org/project/tt2v/)
+[![Python versions](https://img.shields.io/pypi/pyversions/tt2v.svg)](https://pypi.org/project/tt2v/)
+
 **Generate synthesizable Verilog finite-state machines from a CSV truth table.**
 
 You write the state transition table in Excel, export it as CSV, and `tt2v` emits a
@@ -236,6 +239,13 @@ pytest
 
 No minimization, no state re-encoding, no external tools. The generated code is plain
 Verilog-2001 and has been simulated with Xilinx Vivado 2024.1 (Artix-7 `xc7a35tcsg324-1`).
+
+## Provenance
+
+The algorithm and the three examples come from the paper *An Implementing Traffic Light
+Signal Control Verilog-Based System* (CCNIS 2025, DOI
+[10.1109/CCNIS69465.2025.00102](https://doi.org/10.1109/CCNIS69465.2025.00102)).
+This package is the cleaned-up, installable form of the original script.
 
 ## Changelog
 
