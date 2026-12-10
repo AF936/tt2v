@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "tt2v"
 version = "0.1.0"
 description = "Generate synthesizable Verilog finite-state machines from CSV truth tables"
-readme = "README-pypi.md"
+readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -42,3 +42,4 @@ packages = ["src/tt2v"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
